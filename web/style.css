@@ -1,0 +1,83 @@
+:root {
+  color-scheme: dark;
+  --night: #101a33; --dusk: #1b2848; --line: #34446d;
+  --floor: #2a3a62; --wall: #080d1c;
+  --lamp: #ffc857; --glow: #f6dfa4; --ink: #2b2008;
+  --text: #edf0f8; --soft: #a9b5d3; --bad: #ff7a6b;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; min-height: 100dvh; background: var(--night); color: var(--text);
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+}
+main { max-width: 440px; margin: 0 auto; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+h1 { font-size: 26px; line-height: 1.3; margin: 0; letter-spacing: .04em; }
+h2 { font-size: 18px; margin: 0; }
+header p, #count { margin: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+#status { margin: 8px 0 12px; min-height: 1.6em; }
+#status.won { color: var(--lamp); font-weight: 600; }
+
+#board {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
+  background: var(--wall); border: 3px solid var(--wall); border-radius: 8px;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.cell {
+  aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 3px;
+  display: grid; place-items: center; position: relative;
+  background: var(--floor); color: var(--soft); font: 600 22px/1 system-ui, sans-serif;
+  cursor: pointer; transition: background-color .18s;
+  -webkit-tap-highlight-color: transparent;
+}
+.cell.lit { background: var(--glow); color: #7d6427; }
+.cell.dot::after { content: ""; width: 18%; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
+.cell.bulb::after {
+  content: ""; width: 56%; aspect-ratio: 1; border-radius: 50%;
+  background: var(--lamp); border: 3px solid var(--ink);
+}
+.cell.clash::after { background: var(--bad); border-radius: 4px; transform: rotate(45deg) scale(.85); }
+.wall { background: var(--wall); color: var(--text); cursor: default; }
+.wall.met { color: #7f8cb0; }
+.wall.over { color: var(--bad); text-decoration: underline; text-underline-offset: 4px; }
+
+button:focus-visible, summary:focus-visible { outline: 3px solid #7db4ff; outline-offset: 2px; z-index: 1; }
+.tools { display: flex; gap: 8px; margin: 12px 0; }
+.tools button {
+  min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--dusk); color: var(--text); font: inherit; cursor: pointer;
+}
+.tools button:disabled { opacity: .45; cursor: default; }
+#today { margin-left: auto; border-color: var(--lamp); color: var(--lamp); }
+
+details { border-block: 1px solid var(--line); margin: 16px 0; }
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+summary::after { content: "+"; margin-left: auto; font-size: 22px; color: var(--soft); }
+details[open] summary::after { content: "−"; }
+details ul { margin: 0 0 14px; padding-left: 20px; }
+
+section { margin-top: 20px; }
+#sky { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); margin-top: 8px; }
+#sky svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#sky line { stroke: var(--lamp); stroke-opacity: .55; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.star {
+  height: 56px; padding: 0; border: 0; background: none; color: var(--soft); cursor: pointer;
+  position: relative; font: 12px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+.star i {
+  position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px;
+  border-radius: 50%; border: 1.5px solid var(--soft); background: var(--night);
+}
+.star span { position: absolute; left: 50%; top: calc(50% + 9px); transform: translateX(-50%); }
+.star b { position: absolute; inset: 0; transform: translate(var(--dx), var(--dy)); }
+.star.done i { width: 15px; height: 15px; margin: -7.5px; border: 0; background: var(--lamp); }
+.star.done { color: var(--lamp); }
+.star.now span { color: var(--text); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.star:disabled { cursor: default; opacity: .5; }
+@media (prefers-reduced-motion: no-preference) {
+  .won-board .bulb::after { animation: pulse .5s ease-out; }
+  @keyframes pulse { 40% { transform: scale(1.25); } }
+}
+@media (prefers-reduced-motion: reduce) { .cell { transition: none; } }
