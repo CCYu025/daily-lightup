@@ -53,7 +53,9 @@ function set(next) {
 
 function tap(i) {
   history.push(marks);
-  set(marks.with(i, (marks[i] + 1) % 3));
+  const next = marks.slice(); // 不用 Array.prototype.with，iOS 15 以下沒有
+  next[i] = (marks[i] + 1) % 3;
+  set(next);
 }
 
 function draw() {
@@ -70,11 +72,13 @@ function draw() {
     el.setAttribute("aria-label",
       `${where}，${clash ? "燈泡，和其他燈泡互照" : bulb ? "燈泡" : dot ? "標記不放" : "空白"}${lit && !bulb ? "，已照亮" : ""}`);
   });
-  const wrong = [...state.clue.values()].filter((s) => s !== "met").length;
+  const clues = [...state.clue.values()];
+  const wrong = clues.filter((s) => s !== "met").length, over = clues.filter((s) => s === "over").length;
   $("board").classList.toggle("won-board", state.solved);
   $("status").classList.toggle("won", state.solved);
   $("status").textContent = state.solved ? (day === today ? "全部點亮了。明天見。" : "全部點亮了，星星已補上。")
     : state.clash.size ? "有燈泡互相照到了。"
+    : over ? `有 ${over} 個數字旁邊的燈泡太多了。`
     : state.dark ? `還有 ${state.dark} 格沒照亮。`
     : `都照亮了，但還有 ${wrong} 個數字不對。`;
   $("undo").disabled = history.length === 0;
@@ -136,15 +140,18 @@ $("board").addEventListener("keydown", (e) => {
   }
 });
 
-// 頁面放著過了午夜：回來時若正在看「今天」，就換成新的一題。
-document.addEventListener("visibilitychange", () => {
+// 過了台北午夜就換題：正在看「今天」才換成新的一題，補玩舊題時不打斷。
+// 時鐘被往回調時，不停留在還沒開放的題目。
+function checkDay() {
   if (document.hidden || !bank) return;
   const now = dayNumber(Date.now(), bank.start);
   if (now === today) return;
   const wasToday = day === today;
   today = now;
-  open(wasToday ? today : day);
-});
+  open(wasToday ? today : Math.min(day, today));
+}
+document.addEventListener("visibilitychange", checkDay);
+setInterval(checkDay, 30000);
 addEventListener("resize", () => bank && drawSky());
 
 try {
