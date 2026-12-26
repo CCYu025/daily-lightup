@@ -1,15 +1,17 @@
-import { SIZE, EMPTY, BULB, DOT, parse, judge, encode, decode, dayNumber, dateOf } from "./logic.mjs";
+import { SIZE, EMPTY, parse, judge, encode, decode, dayNumber, dateOf } from "./logic.mjs";
+import { startTutorial } from "./tutorial.mjs";
+import { cycle, makeCells, paint } from "./view.mjs";
 
 const $ = (id) => document.getElementById(id);
 const KEY = "daily-lightup:v1";
 const STAR_COLS = 6;
 
 // 進度以「第幾天」為 key，題庫循環到第二輪時不會和第一輪混在一起。
-let memory = { marks: {}, done: {} };
+let memory = { marks: {}, done: {}, taught: false };
 function load() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    memory = { marks: { ...data?.marks }, done: { ...data?.done } };
+    memory = { marks: { ...data?.marks }, done: { ...data?.done }, taught: Boolean(data?.taught) };
   } catch { /* 壞掉的進度或被禁用的儲存：用空白進度繼續 */ }
 }
 function save() {
@@ -29,16 +31,7 @@ function open(n) {
   const d = dateOf(n, bank.start);
   $("day").textContent = `${d.getUTCMonth() + 1}/${d.getUTCDate()} · 第 ${n + 1} 題 · ${LEVEL[puzzleOf(n).level]}`;
   $("today").hidden = n === today;
-  buttons = Array.from(board.cells, (ch, i) => {
-    const white = ch === ".";
-    const el = document.createElement(white ? "button" : "div");
-    el.className = white ? "cell" : "cell wall";
-    if (white) { el.type = "button"; el.addEventListener("click", () => tap(i)); }
-    else if (ch !== "#") el.textContent = ch;
-    el.dataset.i = i;
-    return el;
-  });
-  $("board").replaceChildren(...buttons);
+  buttons = makeCells($("board"), board, tap);
   draw();
   drawSky();
 }
@@ -53,25 +46,12 @@ function set(next) {
 
 function tap(i) {
   history.push(marks);
-  const next = marks.slice(); // 不用 Array.prototype.with，iOS 15 以下沒有
-  next[i] = (marks[i] + 1) % 3;
-  set(next);
+  set(cycle(marks, i));
 }
 
 function draw() {
   const state = judge(board, marks);
-  buttons.forEach((el, i) => {
-    const where = `第 ${Math.floor(i / SIZE) + 1} 列第 ${(i % SIZE) + 1} 行`;
-    if (board.cells[i] !== ".") {
-      const s = state.clue.get(i);
-      el.className = `cell wall ${s ?? ""}`;
-      return;
-    }
-    const bulb = marks[i] === BULB, dot = marks[i] === DOT, lit = state.lit.has(i), clash = state.clash.has(i);
-    el.className = ["cell", lit && "lit", bulb && "bulb", dot && "dot", clash && "clash"].filter(Boolean).join(" ");
-    el.setAttribute("aria-label",
-      `${where}，${clash ? "燈泡，和其他燈泡互照" : bulb ? "燈泡" : dot ? "標記不放" : "空白"}${lit && !bulb ? "，已照亮" : ""}`);
-  });
+  paint(buttons, board, marks, state);
   const clues = [...state.clue.values()];
   const wrong = clues.filter((s) => s !== "met").length, over = clues.filter((s) => s === "over").length;
   $("board").classList.toggle("won-board", state.solved);
@@ -129,6 +109,11 @@ $("undo").addEventListener("click", () => set(history.pop()));
 $("clear").addEventListener("click", () => { history.push(marks); set(marks.map(() => EMPTY)); });
 $("today").addEventListener("click", () => open(today));
 
+function teach() {
+  startTutorial($("tutorial"), () => { memory.taught = true; save(); });
+}
+$("teach").addEventListener("click", teach);
+
 $("board").addEventListener("keydown", (e) => {
   const step = { ArrowUp: -SIZE, ArrowDown: SIZE, ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (!step || e.target.dataset.i === undefined) return;
@@ -160,8 +145,9 @@ try {
   bank = await res.json();
   load();
   today = dayNumber(Date.now(), bank.start);
-  $("rules").open = Object.keys(memory.marks).length === 0;
   open(today);
+  // 已經玩過的人不打擾，想看可以從「怎麼玩」重看
+  if (!memory.taught && Object.keys(memory.marks).length === 0) teach();
 } catch (err) {
   console.error(err);
   $("status").textContent = "題目載入失敗，請重新整理頁面。";

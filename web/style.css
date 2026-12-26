@@ -20,8 +20,8 @@ header p, #count { margin: 0; color: var(--soft); font-variant-numeric: tabular-
 #status { margin: 8px 0 12px; min-height: 1.6em; }
 #status.won { color: var(--lamp); font-weight: 600; }
 
-#board {
-  display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
+.grid {
+  display: grid; grid-template-columns: repeat(var(--cols, 7), 1fr); gap: 3px;
   background: var(--wall); border: 3px solid var(--wall); border-radius: 8px;
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
@@ -45,12 +45,24 @@ header p, #count { margin: 0; color: var(--soft); font-variant-numeric: tabular-
 
 button:focus-visible, summary:focus-visible { outline: 3px solid #7db4ff; outline-offset: 2px; z-index: 1; }
 .tools { display: flex; gap: 8px; margin: 12px 0; }
-.tools button {
+.tools button, #teach {
   min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--dusk); color: var(--text); font: inherit; cursor: pointer;
 }
 .tools button:disabled { opacity: .45; cursor: default; }
 #today { margin-left: auto; border-color: var(--lamp); color: var(--lamp); }
+
+.tools .main { margin-left: auto; background: var(--lamp); border-color: var(--lamp); color: var(--ink); font-weight: 600; }
+#teach { margin-bottom: 14px; }
+
+dialog {
+  width: min(360px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--night); color: var(--text);
+}
+dialog::backdrop { background: rgb(4 7 16 / .75); }
+dialog [data-t="text"] { min-height: 4.8em; margin: 10px 0; }
+dialog .grid { width: calc(var(--cols) * 60px); max-width: 100%; margin: 0 auto 16px; }
+dialog .tools { margin-bottom: 0; }
 
 details { border-block: 1px solid var(--line); margin: 16px 0; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

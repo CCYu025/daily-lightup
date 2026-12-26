@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BULB, EMPTY, dayNumber, dateOf, decode, encode, judge, parse } from "../web/logic.mjs";
+import { STEPS } from "../web/tutorial.mjs";
+import { cycle } from "../web/view.mjs";
 
 const bank = JSON.parse(readFileSync(new URL("../web/puzzles.json", import.meta.url)));
 const answers = JSON.parse(execFileSync("python3", ["tests/answers.py"], {
@@ -44,4 +46,27 @@ test("進度可還原，壞掉的進度變成空白盤面", () => {
     assert.ok(decode(bad, board).every((m) => m === EMPTY));
   }
   assert.equal(decode("1".repeat(49), board)[board.cells.indexOf("#")], EMPTY);
+});
+
+test("教學每一步一開始都沒過關，照提示操作就能過關", () => {
+  const taps = [[4], [3], [3, 6, 9, 15]];
+  STEPS.forEach(({ rows, bulbs = [], goal }, n) => {
+    const board = parse(rows);
+    let marks = Array.from(board.cells, (_, i) => (bulbs.includes(i) ? BULB : EMPTY));
+    assert.ok(!goal(judge(board, marks), marks), `第 ${n + 1} 步`);
+    for (const i of taps[n]) { assert.equal(board.cells[i], "."); marks = cycle(marks, i); }
+    assert.ok(goal(judge(board, marks), marks), `第 ${n + 1} 步`);
+  });
+});
+
+test("教學最後一題只有一個解", () => {
+  const board = parse(STEPS.at(-1).rows);
+  const whites = [...board.cells].flatMap((ch, i) => (ch === "." ? [i] : []));
+  let count = 0;
+  for (let m = 0; m < 2 ** whites.length; m++) {
+    const marks = Array(board.cells.length).fill(EMPTY);
+    whites.forEach((i, k) => { if (m & (2 ** k)) marks[i] = BULB; });
+    if (judge(board, marks).solved) count++;
+  }
+  assert.equal(count, 1);
 });

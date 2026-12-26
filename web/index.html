@@ -17,7 +17,7 @@
   </header>
 
   <p id="status" role="status"></p>
-  <div id="board" role="group" aria-label="盤面，7 列 7 行"></div>
+  <div id="board" class="grid" role="group" aria-label="盤面，7 列 7 行"></div>
 
   <div class="tools">
     <button id="undo" type="button">復原</button>
@@ -34,6 +34,7 @@
       <li>黑格上的數字，是它上下左右緊鄰的燈泡數，不是整排的燈泡數。</li>
       <li>每題只有一個答案，不用猜就能推理出來。</li>
     </ul>
+    <button id="teach" type="button">看互動教學</button>
   </details>
 
   <section aria-labelledby="sky-title">
@@ -43,6 +44,18 @@
   </section>
   <p id="note" hidden>這個瀏覽器不允許儲存，關掉頁面後進度會消失。</p>
 </main>
+<dialog id="tutorial" aria-labelledby="tutorial-title">
+  <header>
+    <h2 id="tutorial-title">第一次玩</h2>
+    <p data-t="step"></p>
+  </header>
+  <p data-t="text" role="status"></p>
+  <div class="grid" data-t="board" role="group" aria-label="教學盤面"></div>
+  <div class="tools">
+    <button type="button" data-t="skip">跳過</button>
+    <button type="button" data-t="next" class="main">下一步</button>
+  </div>
+</dialog>
 <script type="module" src="app.mjs"></script>
 <noscript>這個遊戲需要啟用 JavaScript。</noscript>
 </body>
