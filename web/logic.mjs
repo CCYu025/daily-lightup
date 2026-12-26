@@ -11,6 +11,10 @@ export const startDay = (iso) => Date.parse(iso + "T00:00:00Z") / DAY;
 export const dayNumber = (ms, iso) => Math.max(0, taipeiDay(ms) - startDay(iso));
 export const dateOf = (n, iso) => new Date((startDay(iso) + n) * DAY);
 
+// 星圖固定每 30 題一輪，和題庫有幾題無關。
+export const CYCLE = 30;
+export const cycleOf = (n) => Math.floor(n / CYCLE);
+
 export function parse(rows) {
   const cells = rows.join(""), W = rows[0].length, H = rows.length; // 教學用的盤面比 7x7 小
   const lines = Array.from(cells, () => []);

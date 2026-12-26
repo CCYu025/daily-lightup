@@ -38,7 +38,14 @@
   </details>
 
   <section aria-labelledby="sky-title">
-    <h2 id="sky-title">星圖</h2>
+    <div class="sky-head">
+      <h2 id="sky-title">星圖</h2>
+      <div id="sky-nav" hidden>
+        <button id="older" type="button" aria-label="前一輪星圖">‹</button>
+        <span id="cycle" role="status"></span>
+        <button id="newer" type="button" aria-label="後一輪星圖">›</button>
+      </div>
+    </div>
     <p id="count"></p>
     <div id="sky"></div>
   </section>

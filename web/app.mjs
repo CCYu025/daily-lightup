@@ -1,33 +1,28 @@
-import { SIZE, EMPTY, parse, judge, encode, decode, dayNumber, dateOf } from "./logic.mjs";
+import { CYCLE, SIZE, EMPTY, cycleOf, parse, judge, encode, decode, dayNumber, dateOf } from "./logic.mjs";
+import { load, migrate, puzzleId, save as store } from "./store.mjs";
 import { startTutorial } from "./tutorial.mjs";
 import { cycle, makeCells, paint } from "./view.mjs";
 
 const $ = (id) => document.getElementById(id);
-const KEY = "daily-lightup:v1";
 const STAR_COLS = 6;
 
-// 進度以「第幾天」為 key，題庫循環到第二輪時不會和第一輪混在一起。
-let memory = { marks: {}, done: {}, taught: false };
-function load() {
-  try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    memory = { marks: { ...data?.marks }, done: { ...data?.done }, taught: Boolean(data?.taught) };
-  } catch { /* 壞掉的進度或被禁用的儲存：用空白進度繼續 */ }
-}
+let memory;
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(memory)); }
+  try { store(localStorage, memory); }
   catch { $("note").hidden = false; }
 }
+const record = (n) => memory.days[puzzleId(n, bank.start)] ?? {};
 
-let bank, today, day, board, marks, history, buttons;
+let bank, today, day, board, marks, history, buttons, cycleShown;
 const puzzleOf = (n) => bank.puzzles[n % bank.puzzles.length];
 const LEVEL = { easy: "簡單", medium: "普通", hard: "困難" };
 
 function open(n) {
   day = n;
   board = parse(puzzleOf(n).rows);
-  marks = decode(memory.marks[n], board);
+  marks = decode(record(n).marks, board);
   history = [];
+  cycleShown = cycleOf(n);
   const d = dateOf(n, bank.start);
   $("day").textContent = `${d.getUTCMonth() + 1}/${d.getUTCDate()} · 第 ${n + 1} 題 · ${LEVEL[puzzleOf(n).level]}`;
   $("today").hidden = n === today;
@@ -38,8 +33,10 @@ function open(n) {
 
 function set(next) {
   marks = next;
-  memory.marks[day] = encode(marks);
-  if (judge(board, marks).solved && !memory.done[day]) { memory.done[day] = 1; drawSky(); }
+  const before = record(day), entry = { ...before, marks: encode(marks) };
+  if (judge(board, marks).solved) entry.done = 1; // 點亮過就留著，之後清空盤面也不會熄滅
+  memory.days[puzzleId(day, bank.start)] = entry;
+  if (entry.done && !before.done) { cycleShown = cycleOf(day); drawSky(); }
   save();
   draw();
 }
@@ -69,13 +66,11 @@ function draw() {
 const jitter = (k) => [((k * 37) % 17) - 8, ((k * 53) % 19) - 9];
 
 function drawSky() {
-  const size = bank.puzzles.length, first = Math.floor(today / size) * size;
-  const viewingFirst = Math.floor(day / size) * size;
-  const base = viewingFirst === first ? first : viewingFirst;
+  const size = CYCLE, base = cycleShown * CYCLE;
   const stars = [], done = [];
   for (let k = 0; k < size; k++) {
     const n = base + k, el = document.createElement("button"), [dx, dy] = jitter(k);
-    done.push(Boolean(memory.done[n]));
+    done.push(Boolean(record(n).done));
     el.type = "button";
     el.className = ["star", done[k] && "done", n === day && "now"].filter(Boolean).join(" ");
     el.disabled = n > today;
@@ -90,6 +85,10 @@ function drawSky() {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("aria-hidden", "true");
   $("sky").replaceChildren(svg, ...stars);
+  $("cycle").textContent = `第 ${cycleShown + 1} 輪`;
+  $("sky-nav").hidden = cycleOf(today) === 0;
+  $("older").disabled = cycleShown === 0;
+  $("newer").disabled = cycleShown >= cycleOf(today);
   $("count").textContent = `點亮 ${done.filter(Boolean).length} / ${size}。同一排相鄰的星都點亮，就會連起來。`;
   // 用實際位置連線，視窗寬度改變時重畫就好
   const at = (k) => {
@@ -108,6 +107,8 @@ function drawSky() {
 $("undo").addEventListener("click", () => set(history.pop()));
 $("clear").addEventListener("click", () => { history.push(marks); set(marks.map(() => EMPTY)); });
 $("today").addEventListener("click", () => open(today));
+$("older").addEventListener("click", () => { cycleShown--; drawSky(); });
+$("newer").addEventListener("click", () => { cycleShown++; drawSky(); });
 
 function teach() {
   startTutorial($("tutorial"), () => { memory.taught = true; save(); });
@@ -143,11 +144,12 @@ try {
   const res = await fetch("puzzles.json", { cache: "no-cache" });
   if (!res.ok) throw new Error(res.status);
   bank = await res.json();
-  load();
+  // 連讀取 localStorage 都會丟錯的環境（例如封鎖儲存）：用空白進度玩
+  try { memory = load(localStorage, bank.start); } catch { memory = migrate(null, bank.start); }
   today = dayNumber(Date.now(), bank.start);
   open(today);
   // 已經玩過的人不打擾，想看可以從「怎麼玩」重看
-  if (!memory.taught && Object.keys(memory.marks).length === 0) teach();
+  if (!memory.taught && Object.keys(memory.days).length === 0) teach();
 } catch (err) {
   console.error(err);
   $("status").textContent = "題目載入失敗，請重新整理頁面。";
