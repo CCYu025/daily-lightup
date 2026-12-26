@@ -12,21 +12,21 @@ export const dayNumber = (ms, iso) => Math.max(0, taipeiDay(ms) - startDay(iso))
 export const dateOf = (n, iso) => new Date((startDay(iso) + n) * DAY);
 
 export function parse(rows) {
-  const cells = rows.join("");
+  const cells = rows.join(""), W = rows[0].length, H = rows.length; // 教學用的盤面比 7x7 小
   const lines = Array.from(cells, () => []);
   const around = Array.from(cells, () => []);
   for (let i = 0; i < cells.length; i++) {
-    const r = Math.floor(i / SIZE), c = i % SIZE;
+    const r = Math.floor(i / W), c = i % W;
     for (const [dr, dc] of DIRS) {
       let y = r + dr, x = c + dc, first = true;
-      while (y >= 0 && y < SIZE && x >= 0 && x < SIZE && cells[y * SIZE + x] === ".") {
-        if (first) around[i].push(y * SIZE + x);
-        lines[i].push(y * SIZE + x);
+      while (y >= 0 && y < H && x >= 0 && x < W && cells[y * W + x] === ".") {
+        if (first) around[i].push(y * W + x);
+        lines[i].push(y * W + x);
         first = false; y += dr; x += dc;
       }
     }
   }
-  return { cells, lines, around };
+  return { cells, lines, around, width: W };
 }
 
 // 回傳每格是否被照亮、哪些燈泡互照、每個數字的狀態，以及是否完成。
