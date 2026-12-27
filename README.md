@@ -1,6 +1,6 @@
 # 今晚點燈（daily-lightup）
 
-每天一題 7×7 點燈邏輯謎題（Light Up / Akari），台北時間午夜換題。純靜態網頁，沒有後端、帳號或追蹤，進度只存在玩家的瀏覽器。
+每天一題 7×7 點燈邏輯謎題（Light Up / Akari），台北時間午夜換題。純靜態網頁，沒有後端、帳號或追蹤，進度只存在玩家的瀏覽器。解完題可以點連結到 GitHub Issue 留評價，不點就不會送出任何資料。
 
 ## 每題的保證
 - 只有一個解：推理 solver 解完後，再由獨立的窮舉 solver 核對。
@@ -21,6 +21,7 @@ node --test "tests/*.test.mjs"      # 需要 Node 22
 |---|---|
 | `lightup/` | 盤面、兩個 solver、產題器（只用標準函式庫） |
 | `web/` | 上線的網頁，`logic.mjs` 是不碰 DOM 的規則判定 |
+| `build_site.py` | 部署用：把資源放進 `v/<內容雜湊>/`，避免新舊檔混用 |
 | `tests/` | Python 與網頁邏輯的測試 |
 
 推到 `main` 後，GitHub Actions 會先跑測試，通過才部署到 GitHub Pages。

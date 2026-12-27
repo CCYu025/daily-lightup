@@ -25,6 +25,12 @@
     <button id="today" type="button" hidden>回到今天</button>
   </div>
 
+  <div id="rate" hidden>
+    <p>這題好玩嗎？</p>
+    <div id="ratings"></div>
+    <p class="fine">會開啟 GitHub，需要帳號，送出後所有人都看得到。不點就不會送出任何資料。</p>
+  </div>
+
   <details id="rules">
     <summary>怎麼玩</summary>
     <ul>
@@ -63,7 +69,7 @@
     <button type="button" data-t="next" class="main">下一步</button>
   </div>
 </dialog>
-<script type="module" src="app.mjs"></script>
+<script type="module" src="app.mjs" onerror="document.getElementById('status').textContent='頁面載入失敗，請重新整理。'"></script>
 <noscript>這個遊戲需要啟用 JavaScript。</noscript>
 </body>
 </html>
