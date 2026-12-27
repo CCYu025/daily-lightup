@@ -43,7 +43,7 @@ header p, #count { margin: 0; color: var(--soft); font-variant-numeric: tabular-
 .wall.met { color: #7f8cb0; }
 .wall.over { color: var(--bad); text-decoration: underline; text-underline-offset: 4px; }
 
-button:focus-visible, summary:focus-visible { outline: 3px solid #7db4ff; outline-offset: 2px; z-index: 1; }
+button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid #7db4ff; outline-offset: 2px; z-index: 1; }
 .tools { display: flex; gap: 8px; margin: 12px 0; }
 .tools button, #teach {
   min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--line);
@@ -63,6 +63,14 @@ dialog::backdrop { background: rgb(4 7 16 / .75); }
 dialog [data-t="text"] { min-height: 4.8em; margin: 10px 0; }
 dialog .grid { width: calc(var(--cols) * 60px); max-width: 100%; margin: 0 auto 16px; }
 dialog .tools { margin-bottom: 0; }
+
+#rate p { margin: 0; }
+#ratings { display: flex; gap: 8px; margin: 8px 0; }
+#ratings a {
+  flex: 1; min-height: 44px; display: grid; place-items: center; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--dusk); color: var(--text); text-decoration: none;
+}
+#rate .fine { color: var(--soft); font-size: 14px; }
 
 details { border-block: 1px solid var(--line); margin: 16px 0; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

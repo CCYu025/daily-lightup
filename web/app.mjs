@@ -1,15 +1,50 @@
 import { CYCLE, SIZE, EMPTY, cycleOf, parse, judge, encode, decode, dayNumber, dateOf } from "./logic.mjs";
-import { load, migrate, puzzleId, save as store } from "./store.mjs";
+import { RATINGS, issueUrl } from "./feedback.mjs";
+import { KEY, OLD_KEY, load, merge, migrate, puzzleId, setDay, update } from "./store.mjs";
 import { startTutorial } from "./tutorial.mjs";
 import { cycle, makeCells, paint } from "./view.mjs";
 
 const $ = (id) => document.getElementById(id);
 const STAR_COLS = 6;
 
-let memory;
-function save() {
-  try { store(localStorage, memory); }
-  catch { $("note").hidden = false; }
+let memory, stopped = false, unsaved = 0; // unsaved：還沒寫進存檔的改動數
+
+// 先改畫面用的 memory，再把同一個改動寫進存檔。有 Web Locks 就上鎖，
+// 避免兩個分頁同時「讀 → 寫」互相蓋掉；沒有就直接寫。
+function save(change) {
+  change(memory);
+  unsaved++;
+  const write = () => {
+    try {
+      if (!update(localStorage, bank.start, change)) stop();
+      unsaved--;
+      $("note").hidden = true;
+    } catch { $("note").hidden = false; }
+  };
+  if (navigator.locks) navigator.locks.request(KEY, write).catch(write);
+  else write();
+}
+
+// 存檔是更新版的頁面寫的：這一頁看不懂，繼續玩只會白玩，所以停用。
+function stop() {
+  stopped = true;
+  if ($("tutorial").open) $("tutorial").close();
+  document.querySelectorAll("main button").forEach((el) => { el.disabled = true; });
+  $("rate").hidden = true;
+  $("status").classList.remove("won");
+  $("status").textContent = "你的進度是由較新的版本儲存的，請重新整理頁面再繼續。";
+}
+
+// 其他分頁改了存檔：完成紀錄合併進來，盤面跟著最新的存檔走。
+function sync() {
+  if (!bank || !memory || stopped) return;
+  let saved;
+  try { saved = load(localStorage, bank.start); } catch { return; }
+  if (!saved) return stop();
+  memory = unsaved ? merge(memory, saved) : merge(saved, memory); // 還有沒存到的改動，就以這一頁為準
+  const latest = decode(record(day).marks, board);
+  if (encode(latest) !== encode(marks)) { marks = latest; history = []; draw(); }
+  drawSky();
 }
 const record = (n) => memory.days[puzzleId(n, bank.start)] ?? {};
 
@@ -27,17 +62,25 @@ function open(n) {
   $("day").textContent = `${d.getUTCMonth() + 1}/${d.getUTCDate()} · 第 ${n + 1} 題 · ${LEVEL[puzzleOf(n).level]}`;
   $("today").hidden = n === today;
   buttons = makeCells($("board"), board, tap);
+  $("ratings").replaceChildren(...RATINGS.map((rating) => {
+    const a = document.createElement("a");
+    a.href = issueUrl(d.toISOString().slice(0, 10), n + 1, rating);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = rating;
+    return a;
+  }));
   draw();
   drawSky();
 }
 
 function set(next) {
+  if (stopped) return;
   marks = next;
-  const before = record(day), entry = { ...before, marks: encode(marks) };
-  if (judge(board, marks).solved) entry.done = 1; // 點亮過就留著，之後清空盤面也不會熄滅
-  memory.days[puzzleId(day, bank.start)] = entry;
-  if (entry.done && !before.done) { cycleShown = cycleOf(day); drawSky(); }
-  save();
+  const before = record(day), id = puzzleId(day, bank.start), text = encode(marks), { solved } = judge(board, marks);
+  save((m) => setDay(m, id, text, solved));
+  if (stopped) return;
+  if (solved && !before.done) { cycleShown = cycleOf(day); drawSky(); }
   draw();
 }
 
@@ -58,6 +101,7 @@ function draw() {
     : over ? `有 ${over} 個數字旁邊的燈泡太多了。`
     : state.dark ? `還有 ${state.dark} 格沒照亮。`
     : `都照亮了，但還有 ${wrong} 個數字不對。`;
+  $("rate").hidden = !state.solved;
   $("undo").disabled = history.length === 0;
   $("clear").disabled = marks.every((m) => m === EMPTY);
 }
@@ -111,7 +155,7 @@ $("older").addEventListener("click", () => { cycleShown--; drawSky(); });
 $("newer").addEventListener("click", () => { cycleShown++; drawSky(); });
 
 function teach() {
-  startTutorial($("tutorial"), () => { memory.taught = true; save(); });
+  startTutorial($("tutorial"), () => save((m) => { m.taught = true; }));
 }
 $("teach").addEventListener("click", teach);
 
@@ -129,27 +173,29 @@ $("board").addEventListener("keydown", (e) => {
 // 過了台北午夜就換題：正在看「今天」才換成新的一題，補玩舊題時不打斷。
 // 時鐘被往回調時，不停留在還沒開放的題目。
 function checkDay() {
-  if (document.hidden || !bank) return;
+  if (document.hidden || !bank || stopped) return;
   const now = dayNumber(Date.now(), bank.start);
   if (now === today) return;
   const wasToday = day === today;
   today = now;
   open(wasToday ? today : Math.min(day, today));
 }
-document.addEventListener("visibilitychange", checkDay);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { sync(); checkDay(); } });
+addEventListener("storage", (e) => { if (e.key === KEY || e.key === OLD_KEY) sync(); });
 setInterval(checkDay, 30000);
-addEventListener("resize", () => bank && drawSky());
+addEventListener("resize", () => bank && !stopped && drawSky());
 
 try {
-  const res = await fetch("puzzles.json", { cache: "no-cache" });
+  const res = await fetch(new URL("puzzles.json", import.meta.url), { cache: "no-cache" });
   if (!res.ok) throw new Error(res.status);
   bank = await res.json();
   // 連讀取 localStorage 都會丟錯的環境（例如封鎖儲存）：用空白進度玩
   try { memory = load(localStorage, bank.start); } catch { memory = migrate(null, bank.start); }
   today = dayNumber(Date.now(), bank.start);
-  open(today);
+  if (!memory) stop();
+  else open(today);
   // 已經玩過的人不打擾，想看可以從「怎麼玩」重看
-  if (!memory.taught && Object.keys(memory.days).length === 0) teach();
+  if (memory && !memory.taught && Object.keys(memory.days).length === 0) teach();
 } catch (err) {
   console.error(err);
   $("status").textContent = "題目載入失敗，請重新整理頁面。";
