@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CYCLE, cycleOf, dayNumber, taipeiDay } from "../web/logic.mjs";
 import { RATINGS, issueUrl } from "../web/feedback.mjs";
-import { BACKUP_KEY, KEY, OLD_KEY, VERSION, load, migrate, puzzleId, setDay, update } from "../web/store.mjs";
+import { BACKUP_KEY, KEY, LAST_BACKUP_KEY, OLD_KEY, VERSION, createSaver, load, migrate, puzzleId, setDay, update } from "../web/store.mjs";
 
 const START = "2026-12-25";
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -145,4 +145,49 @@ test("評價連結只帶題號、日期與評價，並提醒送出即公開", ()
     assert.equal(url.searchParams.get("title"), `[評價] 第 3 題：${rating}`);
     assert.match(url.searchParams.get("body"), /2026-12-27 第 3 題[^]*公開/);
   }
+});
+
+test("v1 的 key 裡是較新版本，或寫入前一刻才出現較新版本，都不覆寫", () => {
+  const newer = v2({}, { v: VERSION + 1 }), old = fake({ [OLD_KEY]: newer });
+  assert.equal(load(old, START), null);
+  assert.equal(update(old, START, () => {}), false);
+  assert.deepEqual(old.data, { [OLD_KEY]: newer });
+
+  const s = fake({ [KEY]: v2({}) });
+  assert.equal(update(s, START, () => { s.data[KEY] = newer; }), false); // 讀完到寫入之間被別的頁面換掉
+  assert.deepEqual(s.data, { [KEY]: newer });
+});
+
+test("頂層欄位壞掉也先備份；首份備份保留，另一格放最近一份", () => {
+  const bads = ['{"v":2,"taught":"true","days":{}}', '{"v":2.5,"days":{}}', '{"v":"x","days":{}}'], s = fake();
+  for (const bad of bads) {
+    s.data[KEY] = bad;
+    assert.equal(update(s, START, () => {}), true, bad);
+    assert.equal(s.data[LAST_BACKUP_KEY] ?? s.data[BACKUP_KEY], bad);
+    assert.equal(s.data[BACKUP_KEY], bads[0]);
+  }
+});
+
+test("同版本裡不認得的題型會保留", () => {
+  const s = fake({ [KEY]: v2({ "moon:2027-01-02": { marks: "0120", done: 1 } }) });
+  update(s, START, (m) => setDay(m, D(25), ONE, false));
+  assert.deepEqual(load(s, START).days["moon:2027-01-02"], { marks: "0120", done: 1 });
+});
+
+test("v1 的前導零索引不會蓋掉正常的那一天", () => {
+  assert.deepEqual(migrate({ marks: { 0: ONE, "00": TWO } }, START).days, { [D(25)]: { marks: ONE } });
+});
+
+test("寫入先失敗、後成功：兩次改動都會存進去，待存歸零", () => {
+  const s = fake(), write = s.setItem, saver = createSaver(() => s, START);
+  s.setItem = () => { throw new Error("quota"); };
+  saver.add(D(25), (m) => setDay(m, D(25), ONE, true));
+  assert.throws(() => saver.flush(), /quota/);
+  saver.add(D(26), (m) => setDay(m, D(26), TWO, false));
+  assert.throws(() => saver.flush(), /quota/);
+  assert.equal(saver.pending, 2);
+  s.setItem = write;
+  assert.equal(saver.flush(), true);
+  assert.equal(saver.pending, 0);
+  assert.deepEqual(load(s, START).days, { [D(25)]: { marks: ONE, done: 1 }, [D(26)]: { marks: TWO } });
 });

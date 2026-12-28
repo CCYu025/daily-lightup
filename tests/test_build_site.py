@@ -21,6 +21,7 @@ def test_every_asset_lives_under_one_version(tmp_path):
             assert target.startswith("./") and (assets / target).is_file(), (path.name, target)
     assert 'new URL("puzzles.json", import.meta.url)' in (assets / "app.mjs").read_text(encoding="utf-8")
     assert "重新整理" in (out / "app.mjs").read_text(encoding="utf-8")  # 給快取裡的舊首頁
+    assert (out / "style.css").is_file()
 
 
 def test_version_follows_content(tmp_path):
