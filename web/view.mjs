@@ -19,7 +19,8 @@ export function makeCells(root, board, onTap) {
 export function paint(els, board, marks, state) {
   els.forEach((el, i) => {
     if (board.cells[i] !== ".") {
-      el.className = `cell wall ${state.clue.get(i) ?? ""}`;
+      const clue = state.clue.get(i), look = state.stuck && clue !== undefined && clue !== "met";
+      el.className = ["cell wall", clue, look && "look"].filter(Boolean).join(" ");
       return;
     }
     const bulb = marks[i] === BULB, dot = marks[i] === DOT, lit = state.lit.has(i), clash = state.clash.has(i);
@@ -29,6 +30,15 @@ export function paint(els, board, marks, state) {
       + (clash ? "燈泡，和其他燈泡互照" : bulb ? "燈泡" : dot ? "標記不放" : "空白")
       + (lit && !bulb ? "，已照亮" : ""));
   });
+}
+
+// 盤面還沒解完時的提示
+export function hint(state) {
+  const over = [...state.clue.values()].filter((s) => s === "over").length;
+  return state.clash.size ? "有燈泡互相照到了。"
+    : over ? `有 ${over} 個數字旁邊的燈泡太多了。`
+    : state.dark ? `還有 ${state.dark} 格沒照亮。`
+    : "圈起來的數字還不夠，燈泡要換位置。";
 }
 
 // 空白 -> 燈泡 -> 標記 -> 空白。回傳新陣列；不用 Array.prototype.with，iOS 15 以下沒有。
