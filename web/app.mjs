@@ -2,7 +2,7 @@ import { CYCLE, SIZE, EMPTY, cycleOf, parse, judge, encode, decode, dayNumber, d
 import { RATINGS, issueUrl } from "./feedback.mjs";
 import { KEY, OLD_KEY, createSaver, load, merge, migrate, puzzleId, setDay } from "./store.mjs";
 import { startTutorial } from "./tutorial.mjs";
-import { cycle, makeCells, paint } from "./view.mjs";
+import { cycle, hint, makeCells, paint } from "./view.mjs";
 
 const $ = (id) => document.getElementById(id);
 const STAR_COLS = 6;
@@ -95,15 +95,10 @@ function tap(i) {
 function draw() {
   const state = judge(board, marks);
   paint(buttons, board, marks, state);
-  const clues = [...state.clue.values()];
-  const wrong = clues.filter((s) => s !== "met").length, over = clues.filter((s) => s === "over").length;
   $("board").classList.toggle("won-board", state.solved);
   $("status").classList.toggle("won", state.solved);
   $("status").textContent = state.solved ? (day === today ? "全部點亮了。明天見。" : "全部點亮了，星星已補上。")
-    : state.clash.size ? "有燈泡互相照到了。"
-    : over ? `有 ${over} 個數字旁邊的燈泡太多了。`
-    : state.dark ? `還有 ${state.dark} 格沒照亮。`
-    : `都照亮了，但還有 ${wrong} 個數字不對。`;
+    : hint(state);
   $("rate").hidden = !state.solved;
   $("undo").disabled = history.length === 0;
   $("clear").disabled = marks.every((m) => m === EMPTY);
@@ -152,7 +147,11 @@ function drawSky() {
 }
 
 $("undo").addEventListener("click", () => set(history.pop()));
-$("clear").addEventListener("click", () => { history.push(marks); set(marks.map(() => EMPTY)); });
+$("clear").addEventListener("click", () => {
+  history.push(marks);
+  set(marks.map(() => EMPTY));
+  if (!stopped) $("status").textContent = "已清空。按「復原」可以救回來。";
+});
 $("today").addEventListener("click", () => open(today));
 $("older").addEventListener("click", () => { cycleShown--; drawSky(); });
 $("newer").addEventListener("click", () => { cycleShown++; drawSky(); });

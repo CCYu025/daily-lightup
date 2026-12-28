@@ -34,6 +34,7 @@ export function parse(rows) {
 }
 
 // 回傳每格是否被照亮、哪些燈泡互照、每個數字的狀態，以及是否完成。
+// stuck：全亮又沒有互照，只剩數字不對。這時再加燈一定會互照，得換位置。
 export function judge(board, marks) {
   const { cells, lines, around } = board;
   const lit = new Set(), clash = new Set(), clue = new Map();
@@ -49,7 +50,8 @@ export function judge(board, marks) {
     }
   }
   const dark = [...cells].filter((ch, i) => ch === "." && !lit.has(i)).length;
-  return { lit, clash, clue, dark, solved: ok && dark === 0 && clash.size === 0 };
+  const full = dark === 0 && clash.size === 0;
+  return { lit, clash, clue, dark, solved: full && ok, stuck: full && !ok };
 }
 
 export const encode = (marks) => marks.join("");

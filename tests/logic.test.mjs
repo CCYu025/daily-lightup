@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BULB, EMPTY, dayNumber, dateOf, decode, encode, judge, parse } from "../web/logic.mjs";
 import { STEPS } from "../web/tutorial.mjs";
-import { cycle } from "../web/view.mjs";
+import { cycle, hint } from "../web/view.mjs";
 
 const bank = JSON.parse(readFileSync(new URL("../web/puzzles.json", import.meta.url)));
 const answers = JSON.parse(execFileSync("python3", ["tests/answers.py"], {
@@ -69,4 +69,18 @@ test("教學最後一題只有一個解", () => {
     if (judge(board, marks).solved) count++;
   }
   assert.equal(count, 1);
+});
+
+test("全亮但數字不對時，指出是哪個數字（2026-12-28 模擬試玩的第 4 題盤面）", () => {
+  const board = parse(bank.puzzles[3].rows), marks = Array(49).fill(EMPTY);
+  for (const [r, c] of [[1, 3], [3, 4], [4, 1], [4, 3], [4, 7], [5, 2], [7, 6]]) marks[(r - 1) * 7 + c - 1] = BULB;
+  const s = judge(board, marks);
+  assert.ok(s.stuck && !s.solved);
+  assert.deepEqual([...s.clue].filter(([, v]) => v !== "met"), [[3 * 7 + 5, "short"]]);
+  assert.match(hint(s), /圈起來/);
+
+  assert.ok(!judge(board, Array(49).fill(EMPTY)).stuck);
+  const done = Array(49).fill(EMPTY);
+  answers[3].forEach((i) => (done[i] = BULB));
+  assert.ok(!judge(board, done).stuck);
 });
