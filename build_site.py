@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 REFS = ('href="style.css"', 'src="app.mjs"')
-# 2026-12-27 以前的 index.html 會找根目錄的 app.mjs。留一個只顯示提示的檔案給還在快取裡的舊頁面。
+# 2026-12-27 以前的 index.html 會找根目錄的 app.mjs 與 style.css。留給還在快取裡的舊頁面，只顯示提示。
 OLD_PAGE = 'document.getElementById("status").textContent = "網站更新了，請重新整理頁面。";\n'
 
 
@@ -34,6 +34,7 @@ def build(web: Path, out: Path) -> str:
         html = html.replace(ref, ref.replace('="', f'="v/{version}/'))
     (out / "index.html").write_text(html, encoding="utf-8")
     (out / "app.mjs").write_text(OLD_PAGE, encoding="utf-8")
+    shutil.copy(web / "style.css", out / "style.css")
     return version
 
 

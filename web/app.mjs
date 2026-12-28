@@ -1,23 +1,26 @@
 import { CYCLE, SIZE, EMPTY, cycleOf, parse, judge, encode, decode, dayNumber, dateOf } from "./logic.mjs";
 import { RATINGS, issueUrl } from "./feedback.mjs";
-import { KEY, OLD_KEY, load, merge, migrate, puzzleId, setDay, update } from "./store.mjs";
+import { KEY, OLD_KEY, createSaver, load, merge, migrate, puzzleId, setDay } from "./store.mjs";
 import { startTutorial } from "./tutorial.mjs";
 import { cycle, makeCells, paint } from "./view.mjs";
 
 const $ = (id) => document.getElementById(id);
 const STAR_COLS = 6;
 
-let memory, stopped = false, unsaved = 0; // unsaved：還沒寫進存檔的改動數
+let memory, saver, stopped = false;
 
 // 先改畫面用的 memory，再把同一個改動寫進存檔。有 Web Locks 就上鎖，
 // 避免兩個分頁同時「讀 → 寫」互相蓋掉；沒有就直接寫。
-function save(change) {
+function save(key, change) {
   change(memory);
-  unsaved++;
+  saver.add(key, change);
+  flush();
+}
+function flush() {
   const write = () => {
+    if (stopped) return;
     try {
-      if (!update(localStorage, bank.start, change)) stop();
-      unsaved--;
+      if (!saver.flush()) stop();
       $("note").hidden = true;
     } catch { $("note").hidden = false; }
   };
@@ -41,7 +44,7 @@ function sync() {
   let saved;
   try { saved = load(localStorage, bank.start); } catch { return; }
   if (!saved) return stop();
-  memory = unsaved ? merge(memory, saved) : merge(saved, memory); // 還有沒存到的改動，就以這一頁為準
+  memory = saver.pending ? merge(memory, saved) : merge(saved, memory); // 還有沒存到的改動，就以這一頁為準
   const latest = decode(record(day).marks, board);
   if (encode(latest) !== encode(marks)) { marks = latest; history = []; draw(); }
   drawSky();
@@ -78,7 +81,7 @@ function set(next) {
   if (stopped) return;
   marks = next;
   const before = record(day), id = puzzleId(day, bank.start), text = encode(marks), { solved } = judge(board, marks);
-  save((m) => setDay(m, id, text, solved));
+  save(id, (m) => setDay(m, id, text, solved || before.done));
   if (stopped) return;
   if (solved && !before.done) { cycleShown = cycleOf(day); drawSky(); }
   draw();
@@ -155,7 +158,7 @@ $("older").addEventListener("click", () => { cycleShown--; drawSky(); });
 $("newer").addEventListener("click", () => { cycleShown++; drawSky(); });
 
 function teach() {
-  startTutorial($("tutorial"), () => save((m) => { m.taught = true; }));
+  startTutorial($("tutorial"), () => save("taught", (m) => { m.taught = true; }));
 }
 $("teach").addEventListener("click", teach);
 
@@ -180,7 +183,7 @@ function checkDay() {
   today = now;
   open(wasToday ? today : Math.min(day, today));
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { sync(); checkDay(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { sync(); if (saver?.pending) flush(); checkDay(); } });
 addEventListener("storage", (e) => { if (e.key === KEY || e.key === OLD_KEY) sync(); });
 setInterval(checkDay, 30000);
 addEventListener("resize", () => bank && !stopped && drawSky());
@@ -189,6 +192,7 @@ try {
   const res = await fetch(new URL("puzzles.json", import.meta.url), { cache: "no-cache" });
   if (!res.ok) throw new Error(res.status);
   bank = await res.json();
+  saver = createSaver(() => localStorage, bank.start);
   // 連讀取 localStorage 都會丟錯的環境（例如封鎖儲存）：用空白進度玩
   try { memory = load(localStorage, bank.start); } catch { memory = migrate(null, bank.start); }
   today = dayNumber(Date.now(), bank.start);
