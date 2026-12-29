@@ -65,13 +65,23 @@ dialog [data-t="text"] { min-height: 4.8em; margin: 10px 0; }
 dialog .grid { width: calc(var(--cols) * 60px); max-width: 100%; margin: 0 auto 16px; }
 dialog .tools { margin-bottom: 0; }
 
-#rate p { margin: 0; }
+#finish p { margin: 0; }
+#time { color: var(--lamp); font-variant-numeric: tabular-nums; }
+#share {
+  width: 100%; min-height: 44px; margin: 8px 0; border: 0; border-radius: 8px;
+  background: var(--lamp); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+#shared { min-height: 1.6em; font-size: 14px; color: var(--soft); }
+#copy {
+  width: 100%; margin-bottom: 12px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--dusk); color: var(--text); font: inherit; resize: none;
+}
 #ratings { display: flex; gap: 8px; margin: 8px 0; }
 #ratings a {
   flex: 1; min-height: 44px; display: grid; place-items: center; border-radius: 8px;
   border: 1px solid var(--line); background: var(--dusk); color: var(--text); text-decoration: none;
 }
-#rate .fine { color: var(--soft); font-size: 14px; }
+#finish .fine { color: var(--soft); font-size: 14px; }
 
 details { border-block: 1px solid var(--line); margin: 16px 0; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }

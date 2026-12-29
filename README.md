@@ -21,6 +21,7 @@ node --test "tests/*.test.mjs"      # 需要 Node 22
 |---|---|
 | `lightup/` | 盤面、兩個 solver、產題器（只用標準函式庫） |
 | `web/` | 上線的網頁，`logic.mjs` 是不碰 DOM 的規則判定 |
+| `docs/preview.html` | 分享預覽圖 `web/preview.png` 的原始檔，改了要重新截圖 |
 | `build_site.py` | 部署用：把資源放進 `v/<內容雜湊>/`，避免新舊檔混用 |
 | `tests/` | Python 與網頁邏輯的測試 |
 

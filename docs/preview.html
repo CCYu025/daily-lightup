@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- web/preview.png 的原始檔：用 1200×630 的視窗開啟後截圖。盤面是示意，不是任何一天的題目。 -->
+<meta charset="utf-8">
+<style>
+  body { margin: 0; width: 1200px; height: 630px; background: #101a33; color: #edf0f8; display: flex; align-items: center;
+    justify-content: space-between; padding: 0 90px; box-sizing: border-box; font-family: "PingFang TC", "Noto Sans TC", "WenQuanYi Zen Hei", sans-serif; }
+  h1 { font-size: 104px; margin: 0 0 20px; letter-spacing: .04em; } p { font-size: 38px; margin: 0; color: #a9b5d3; line-height: 1.6; }
+  #b { display: grid; grid-template-columns: repeat(5, 80px); gap: 7px; padding: 10px; background: #080d1c; border-radius: 16px; }
+  i { width: 80px; height: 80px; border-radius: 6px; background: #2a3a62; display: grid; place-items: center; }
+  .l { background: #f6dfa4; } .w { background: #080d1c; }
+  .b::after { content: ""; width: 46px; height: 46px; border-radius: 50%; background: #ffc857; border: 6px solid #2b2008; }
+</style>
+<div><h1>今晚點燈</h1><p>每天一題邏輯謎題<br>放燈泡，照亮整個盤面</p></div>
+<div id="b"></div>
+<script>
+  for (const c of "..l.w" + "..l.." + "llBll" + "w.l.." + "..l..") {
+    const el = document.createElement("i");
+    el.className = { l: "l", w: "w", B: "l b" }[c] ?? "";
+    b.append(el);
+  }
+</script>
