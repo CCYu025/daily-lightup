@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CYCLE, cycleOf, dayNumber, taipeiDay } from "../web/logic.mjs";
 import { RATINGS, issueUrl } from "../web/feedback.mjs";
-import { BACKUP_KEY, KEY, LAST_BACKUP_KEY, OLD_KEY, VERSION, createSaver, load, migrate, puzzleId, setDay, update } from "../web/store.mjs";
+import { BACKUP_KEY, KEY, LAST_BACKUP_KEY, OLD_KEY, VERSION, createSaver, load, migrate, puzzleId, setDay, setTime, update } from "../web/store.mjs";
 
 const START = "2026-12-25";
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
@@ -190,4 +190,47 @@ test("寫入先失敗、後成功：兩次改動都會存進去，待存歸零",
   assert.equal(saver.flush(), true);
   assert.equal(saver.pending, 0);
   assert.deepEqual(load(s, START).days, { [D(25)]: { marks: ONE, done: 1 }, [D(26)]: { marks: TWO } });
+});
+
+test("v2 存檔升到 v3：進度不變、不補猜測的時間、不算損壞；第一次存檔後 v2 頁面會看到較新版本", () => {
+  const old = read("fixtures/save-v2.json"), s = fake({ [KEY]: JSON.stringify(old) });
+  assert.deepEqual(load(s, START), { ...old, v: 3 });
+  update(s, START, () => {});
+  assert.equal(JSON.parse(s.data[KEY]).v, 3);
+  assert.equal(s.data[BACKUP_KEY], undefined);
+});
+
+test("第一次解完的時間與時刻固定，清空、重玩都不改", () => {
+  const s = fake(), put = (...a) => update(s, START, (m) => setDay(m, D(25), ...a));
+  put(ONE, false, { time: 10 });
+  put(TWO, true, { time: 30, solvedAt: 1000 });
+  put(ZERO, false, {});
+  put(ONE, true, { time: 5, solvedAt: 2000 });
+  update(s, START, (m) => setTime(m, D(25), 999));
+  assert.deepEqual(load(s, START).days[D(25)], { marks: ONE, done: 1, time: 30, solvedAt: 1000 });
+});
+
+test("兩個分頁玩同一題：先解完的勝出，解完勝過未完成，都未完成取較大秒數", () => {
+  const run = (...changes) => {
+    const m = migrate(null, START);
+    changes.forEach((a) => setDay(m, D(25), ...a));
+    return m.days[D(25)];
+  };
+  const early = [ONE, true, { time: 50, solvedAt: 1000 }], late = [TWO, true, { time: 9, solvedAt: 2000 }];
+  assert.deepEqual(run(early, late), { marks: TWO, done: 1, time: 50, solvedAt: 1000 });
+  assert.deepEqual(run(late, early), { marks: ONE, done: 1, time: 50, solvedAt: 1000 });
+  assert.deepEqual(run(early, [TWO, false, { time: 80 }]), { marks: TWO, done: 1, time: 50, solvedAt: 1000 });
+  assert.deepEqual(run([ONE, false, { time: 80 }], [TWO, false, { time: 20 }]), { marks: TWO, time: 80 });
+});
+
+test("setTime 只更新未完成的題目，不動盤面；不合法的時間會略過並備份", () => {
+  const m = migrate({ v: 3, days: { [D(25)]: { marks: ONE, time: 5 } } }, START);
+  setTime(m, D(25), 9); setTime(m, D(26), 9);
+  assert.deepEqual(m.days, { [D(25)]: { marks: ONE, time: 9 } });
+  for (const bad of [-1, 1.5, "3", null]) {
+    const raw = JSON.stringify({ v: 3, taught: false, days: { [D(25)]: { marks: ONE, done: 1, time: bad, solvedAt: bad } } }), s = fake({ [KEY]: raw });
+    assert.deepEqual(load(s, START).days[D(25)], { marks: ONE, done: 1 });
+    update(s, START, () => {});
+    assert.equal(s.data[BACKUP_KEY], raw);
+  }
 });

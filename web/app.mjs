@@ -1,6 +1,8 @@
 import { CYCLE, SIZE, EMPTY, cycleOf, parse, judge, encode, decode, dayNumber, dateOf } from "./logic.mjs";
 import { RATINGS, issueUrl } from "./feedback.mjs";
-import { KEY, OLD_KEY, createSaver, load, merge, migrate, puzzleId, setDay } from "./store.mjs";
+import { KEY, OLD_KEY, createSaver, load, merge, migrate, puzzleId, setDay, setTime } from "./store.mjs";
+import { formatTime, share, shareText } from "./share.mjs";
+import { createTimer } from "./timer.mjs";
 import { startTutorial } from "./tutorial.mjs";
 import { cycle, hint, makeCells, paint } from "./view.mjs";
 
@@ -16,7 +18,7 @@ function save(key, change) {
   saver.add(key, change);
   flush();
 }
-function flush() {
+function flush(now = false) {
   const write = () => {
     if (stopped) return;
     try {
@@ -24,7 +26,7 @@ function flush() {
       $("note").hidden = true;
     } catch { $("note").hidden = false; }
   };
-  if (navigator.locks) navigator.locks.request(KEY, write).catch(write);
+  if (navigator.locks && !now) navigator.locks.request(KEY, write).catch(write);
   else write();
 }
 
@@ -33,7 +35,7 @@ function stop() {
   stopped = true;
   if ($("tutorial").open) $("tutorial").close();
   document.querySelectorAll("main button").forEach((el) => { el.disabled = true; });
-  $("rate").hidden = true;
+  $("finish").hidden = true;
   $("status").classList.remove("won");
   $("status").textContent = "你的進度是由較新的版本儲存的，請重新整理頁面再繼續。";
 }
@@ -51,18 +53,36 @@ function sync() {
 }
 const record = (n) => memory.days[puzzleId(n, bank.start)] ?? {};
 
-let bank, today, day, board, marks, history, buttons, cycleShown;
+let bank, today, day, board, marks, history, buttons, cycleShown, timer;
 const puzzleOf = (n) => bank.puzzles[n % bank.puzzles.length];
 const LEVEL = { easy: "簡單", medium: "普通", hard: "困難" };
 
+// 停止計時並存下秒數：最後一次點格之後的思考時間才不會不見。
+// 離開頁面時等不到鎖，所以 now 會直接寫。
+function pauseTimer(now) {
+  if (!timer || stopped) return;
+  timer.pause();
+  const id = puzzleId(day, bank.start), { seconds } = timer;
+  if (seconds !== undefined && !record(day).done && record(day).time !== seconds) {
+    setTime(memory, id, seconds);
+    saver.add(`time:${id}`, (m) => setTime(m, id, seconds));
+    flush(now);
+  }
+}
+
+const shortDate = (d) => `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+
 function open(n) {
+  pauseTimer(false);
   day = n;
   board = parse(puzzleOf(n).rows);
   marks = decode(record(n).marks, board);
   history = [];
+  const { time, marks: played } = record(n);
+  timer = createTimer(time, played !== undefined && time === undefined, () => performance.now());
   cycleShown = cycleOf(n);
   const d = dateOf(n, bank.start);
-  $("day").textContent = `${d.getUTCMonth() + 1}/${d.getUTCDate()} · 第 ${n + 1} 題 · ${LEVEL[puzzleOf(n).level]}`;
+  $("day").textContent = `${shortDate(d)} · 第 ${n + 1} 題 · ${LEVEL[puzzleOf(n).level]}`;
   $("today").hidden = n === today;
   buttons = makeCells($("board"), board, tap);
   $("ratings").replaceChildren(...RATINGS.map((rating) => {
@@ -81,7 +101,12 @@ function set(next) {
   if (stopped) return;
   marks = next;
   const before = record(day), id = puzzleId(day, bank.start), text = encode(marks), { solved } = judge(board, marks);
-  save(id, (m) => setDay(m, id, text, solved || before.done));
+  // 待存佇列同一題只留最後一次，所以每次都帶上完整成績
+  if (!before.done) timer.tap();
+  const time = before.done ? before.time : timer.seconds === undefined ? undefined : Math.max(timer.seconds, before.time ?? 0);
+  const solvedAt = before.done ? before.solvedAt : solved ? Math.floor(Date.now() / 1000) : undefined;
+  const times = { ...(time !== undefined && { time }), ...(solvedAt !== undefined && { solvedAt }) };
+  save(id, (m) => setDay(m, id, text, solved || before.done, times));
   if (stopped) return;
   if (solved && !before.done) { cycleShown = cycleOf(day); drawSky(); }
   draw();
@@ -99,7 +124,11 @@ function draw() {
   $("status").classList.toggle("won", state.solved);
   $("status").textContent = state.solved ? (day === today ? "全部點亮了。明天見。" : "全部點亮了，星星已補上。")
     : hint(state);
-  $("rate").hidden = !state.solved;
+  const { time } = record(day);
+  $("finish").hidden = !state.solved;
+  $("time").textContent = time === undefined ? "" : `${formatTime(time)}點亮`;
+  $("shared").textContent = "";
+  $("copy").hidden = true;
   $("undo").disabled = history.length === 0;
   $("clear").disabled = marks.every((m) => m === EMPTY);
 }
@@ -152,6 +181,14 @@ $("clear").addEventListener("click", () => {
   set(marks.map(() => EMPTY));
   if (!stopped) $("status").textContent = "已清空。按「復原」可以救回來。";
 });
+$("share").addEventListener("click", async () => {
+  const d = dateOf(day, bank.start);
+  const text = shareText({ date: shortDate(d), number: day + 1, level: LEVEL[puzzleOf(day).level], time: record(day).time });
+  const result = await share(text, navigator, matchMedia("(pointer: coarse)").matches);
+  $("shared").textContent = { copied: "已複製，可以貼給朋友。", manual: "這個瀏覽器不能自動複製，請自己複製下面的文字。" }[result] ?? "";
+  $("copy").hidden = result !== "manual";
+  if (result === "manual") { $("copy").value = text; $("copy").select(); }
+});
 $("today").addEventListener("click", () => open(today));
 $("older").addEventListener("click", () => { cycleShown--; drawSky(); });
 $("newer").addEventListener("click", () => { cycleShown++; drawSky(); });
@@ -182,7 +219,15 @@ function checkDay() {
   today = now;
   open(wasToday ? today : Math.min(day, today));
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { sync(); if (saver?.pending) flush(); checkDay(); } });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return pauseTimer(true);
+  sync();
+  if (saver?.pending) flush();
+  timer?.resume();
+  checkDay();
+});
+addEventListener("pagehide", () => pauseTimer(true));
+addEventListener("pageshow", () => { if (!document.hidden) timer?.resume(); });
 addEventListener("storage", (e) => { if (e.key === KEY || e.key === OLD_KEY) sync(); });
 setInterval(checkDay, 30000);
 addEventListener("resize", () => bank && !stopped && drawSky());
