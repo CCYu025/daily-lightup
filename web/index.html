@@ -37,13 +37,15 @@
   </div>
 
   <div id="finish" hidden>
-    <p id="time"></p>
-    <button id="share" type="button">分享成績</button>
-    <p id="shared" role="status"></p>
-    <textarea id="copy" readonly rows="4" aria-label="分享文字" hidden></textarea>
     <p>這題好玩嗎？</p>
     <div id="ratings"></div>
-    <p class="fine">會開啟 GitHub，需要帳號，送出後所有人都看得到。不點就不會送出任何資料。</p>
+    <div class="result">
+      <p id="time"></p>
+      <button id="share" type="button">分享成績</button>
+    </div>
+    <p id="shared" role="status"></p>
+    <textarea id="copy" readonly rows="5" aria-label="分享文字" hidden></textarea>
+    <p class="fine">點評價會開啟 GitHub，需要帳號，送出後所有人都看得到。不點就不會送出任何資料。</p>
   </div>
 
   <details id="rules">
@@ -67,6 +69,7 @@
         <button id="newer" type="button" aria-label="後一輪星圖">›</button>
       </div>
     </div>
+    <p><span id="streak"></span><span class="fine">當天解完才算連勝，12/29 起算。</span></p>
     <p id="count"></p>
     <div id="sky"></div>
   </section>

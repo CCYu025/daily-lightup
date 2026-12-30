@@ -5,10 +5,10 @@ export function formatTime(seconds) {
   return [h && `${h} 小時`, (h || m) && `${m} 分`, `${s} 秒`].filter(Boolean).join(" ");
 }
 
-// 只有題號、難度和時間，不含盤面或燈泡數，不會爆雷。
-export function shareText({ date, number, level, time }) {
+// 只有題號、難度、時間和連勝，不含盤面或燈泡數，不會爆雷。
+export function shareText({ date, number, level, time, streak = 0 }) {
   const result = time === undefined ? "💡 點亮了" : `💡 ${formatTime(time)}點亮`;
-  return `今晚點燈 ${date} 第 ${number} 題（${level}）\n${result}\n${URL_HOME}`;
+  return `今晚點燈 ${date} 第 ${number} 題（${level}）\n${result}\n${streak >= 2 ? `連勝 ${streak} 天\n` : ""}${URL_HOME}`;
 }
 
 // 手機開系統分享選單，其他環境複製到剪貼簿。回傳 shared、cancelled、copied 或 manual（請玩家自己複製）。

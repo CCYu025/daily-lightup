@@ -3,6 +3,7 @@ import { RATINGS, issueUrl } from "./feedback.mjs";
 import { KEY, OLD_KEY, createSaver, load, merge, migrate, puzzleId, setDay, setTime } from "./store.mjs";
 import { formatTime, share, shareText } from "./share.mjs";
 import { createTimer } from "./timer.mjs";
+import { onTime, streak, streakText } from "./streak.mjs";
 import { startTutorial } from "./tutorial.mjs";
 import { cycle, hint, makeCells, paint } from "./view.mjs";
 
@@ -161,6 +162,7 @@ function drawSky() {
   $("older").disabled = cycleShown === 0;
   $("newer").disabled = cycleShown >= cycleOf(today);
   $("count").textContent = `點亮 ${done.filter(Boolean).length} / ${size}。同一排相鄰的星都點亮，就會連起來。`;
+  $("streak").textContent = streakText(streak(record, today, bank.start));
   // 用實際位置連線，視窗寬度改變時重畫就好
   const at = (k) => {
     const [dx, dy] = jitter(k), el = stars[k];
@@ -183,7 +185,10 @@ $("clear").addEventListener("click", () => {
 });
 $("share").addEventListener("click", async () => {
   const d = dateOf(day, bank.start);
-  const text = shareText({ date: shortDate(d), number: day + 1, level: LEVEL[puzzleOf(day).level], time: record(day).time });
+  // 連勝只放在今天、當天解完的成績；分享舊題時，現在的連勝和那天無關
+  const fresh = day === dayNumber(Date.now(), bank.start) && onTime(record(day), day, bank.start);
+  const text = shareText({ date: shortDate(d), number: day + 1, level: LEVEL[puzzleOf(day).level], time: record(day).time,
+    streak: fresh ? streak(record, day, bank.start).current : 0 });
   const result = await share(text, navigator, matchMedia("(pointer: coarse)").matches);
   $("shared").textContent = { copied: "已複製，可以貼給朋友。", manual: "這個瀏覽器不能自動複製，請自己複製下面的文字。" }[result] ?? "";
   $("copy").hidden = result !== "manual";
