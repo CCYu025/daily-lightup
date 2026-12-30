@@ -49,6 +49,8 @@ test("時間格式與分享文字", () => {
     ["0 秒", "42 秒", "1 分 0 秒", "3 分 42 秒", "1 小時 0 分 0 秒", "1 小時 3 分 5 秒"]);
   const day = { date: "12/29", number: 5, level: "普通" };
   assert.equal(shareText({ ...day, time: 222 }), "今晚點燈 12/29 第 5 題（普通）\n💡 3 分 42 秒點亮\nhttps://ccyu025.github.io/daily-lightup/");
+  assert.equal(shareText({ ...day, streak: 3 }).split("\n")[2], "連勝 3 天");
+  assert.equal(shareText({ ...day, streak: 1 }).split("\n").length, 3);
   assert.equal(shareText(day).split("\n")[1], "💡 點亮了");
 });
 
