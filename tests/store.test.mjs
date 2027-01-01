@@ -62,6 +62,7 @@ test("日期序號和台北日曆一致，涵蓋午夜前後與跨年", () => {
 
 test("已公開的前 30 題與起始日凍結，擴充題庫不得改動", () => {
   const bank = read("../web/puzzles.json");
+  assert.equal(bank.puzzles.length, 180);
   const rows = bank.puzzles.slice(0, 30).map((p) => p.rows);
   assert.equal(bank.start, START);
   assert.equal(createHash("sha256").update(JSON.stringify(rows)).digest("hex"), "bfc344e14488559c17efb7d2518ad99e7570507e97f0091375a18cda9e2f7bea");

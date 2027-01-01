@@ -69,21 +69,55 @@ def generate(rng: random.Random) -> Board | None:
     return _render(blacks, clues)
 
 
-def build_bank(count: int, seed: int) -> list[dict]:
-    """依 RHYTHM 排出 count 題，保證唯一解且沒有旋轉或鏡射的重複題。"""
+# 第 31 題起的收題範圍，取自前 30 題的實際統計，擋掉太空、太滿或一眼看穿的盤面
+LIMITS = {"bulbs": (6, 13), "blacks": (10, 15), "clues": (4, 11), "zeros": (0, 5), "advanced": (0, 7)}
+SPARE = 10  # 每種難度多產幾題，排順序時才有得挑
+
+
+def stats(board: Board) -> dict[str, int]:
+    result, text = logic_solve(board), "".join(board.rows)
+    return {"bulbs": len(result.bulbs), "blacks": len(text) - text.count("."),
+            "clues": sum(ch.isdigit() for ch in text), "zeros": text.count("0"),
+            "basic": result.basic_steps, "advanced": result.advanced_steps}
+
+
+def within_limits(board: Board) -> bool:
+    found = stats(board)
+    return all(low <= found[key] <= high for key, (low, high) in LIMITS.items())
+
+
+def overlap(a: Board, b: Board) -> float:
+    """黑格位置重疊的比例：交集除以黑格較少那題的黑格數。"""
+    blacks = [{i for i, ch in enumerate("".join(x.rows)) if ch != "."} for x in (a, b)]
+    return len(blacks[0] & blacks[1]) / min(map(len, blacks))
+
+
+def build_bank(count: int, seed: int, before: list[Board] | None = None) -> list[Board]:
+    """依 RHYTHM 排出 count 題，保證唯一解且沒有旋轉或鏡射的重複題。
+
+    before 是已經排好的題目：新題接在後面，不和它們重複，並套用 LIMITS 與相鄰兩天的重疊限制。
+    不給 before 就是最初的 30 題，那時還沒有這些限制；題目已公開，產法不能再變。
+    """
     rng = random.Random(seed)
-    need = [RHYTHM[i % len(RHYTHM)] for i in range(count)]
+    done = list(before or [])
+    need = [RHYTHM[(len(done) + i) % len(RHYTHM)] for i in range(count)]
+    quota = {level: need.count(level) + (SPARE if done else 0) for level in RHYTHM}
     pools: dict[str, list[Board]] = {level: [] for level in RHYTHM}
-    seen: set[tuple[str, ...]] = set()
-    while any(len(pool) < need.count(level) for level, pool in pools.items()):
+    seen = {board.canonical() for board in done}
+    while any(len(pool) < quota[level] for level, pool in pools.items()):
         board = generate(rng)
         if board is None or board.canonical() in seen:
             continue
         level = grade(board)
-        if len(pools[level]) >= need.count(level):
+        if len(pools[level]) >= quota[level] or (done and not within_limits(board)):
             continue
         if count_solutions(board) != 1:
             raise AssertionError("推理規則與窮舉結果不一致")
         seen.add(board.canonical())
         pools[level].append(board)
-    return [{"level": level, "rows": list(pools[level].pop(0).rows)} for level in need]
+    if not done:
+        return [pools[level].pop(0) for level in need]
+    for level in need:
+        pick = next(i for i, board in enumerate(pools[level]) if overlap(done[-1], board) <= 0.5)
+        done.append(pools[level].pop(pick))
+    return done[-count:]
