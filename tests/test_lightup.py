@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from build_puzzles import OUT, render
+from build_puzzles import BATCHES, OUT, render
 from lightup.board import Board, is_solution
-from lightup.generator import RHYTHM, grade
+from lightup.generator import RHYTHM, grade, overlap, stats, within_limits
 from lightup.solver import count_solutions, logic_solve
 
 BANK = json.loads(Path(OUT).read_text(encoding="utf-8"))
@@ -21,14 +21,27 @@ def test_puzzle_is_fair(i):
     assert is_solution(board, set(result.bulbs))
     assert count_solutions(board) == 1
     assert grade(board) == BANK["puzzles"][i]["level"] == RHYTHM[i % len(RHYTHM)]
+    assert BANK["puzzles"][i]["steps"] == [result.basic_steps, result.advanced_steps]
+
+
+@pytest.mark.parametrize("i", range(BATCHES[0][0], len(BOARDS)))
+def test_new_puzzle_quality(i):
+    assert within_limits(BOARDS[i]), stats(BOARDS[i])
+    assert overlap(BOARDS[i - 1], BOARDS[i]) <= 0.5, "和前一天看起來太像"
+
+
+def test_overlap_uses_the_smaller_board():
+    a = Board(("##.....",) + (".......",) * 6)
+    b = Board(("#.###..",) + (".......",) * 6)
+    assert overlap(a, b) == overlap(b, a) == 0.5
 
 
 def test_no_equivalent_puzzles():
-    assert len({b.canonical() for b in BOARDS}) == len(BOARDS) == 30
+    assert len({b.canonical() for b in BOARDS}) == len(BOARDS) == 180
 
 
 def test_bank_is_reproducible():
-    assert render(len(BOARDS), BANK["seed"]) == OUT.read_text(encoding="utf-8")
+    assert render() == OUT.read_text(encoding="utf-8")
 
 
 def test_canonical_ignores_rotation_and_mirror():

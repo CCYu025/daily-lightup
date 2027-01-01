@@ -7,12 +7,12 @@
 - 不用猜：只收 `lightup/solver.py` 裡 5 條推理規則能解完的題目。
 - 不重複：旋轉或鏡射後相同的題目會排除。
 
-題庫目前 30 題，用完後從頭循環。
+題庫目前 180 題，用到 2027-06-22，之後從頭循環。
 
 ## 開發
 ```bash
 python -m http.server -d web        # 本機試玩
-python build_puzzles.py             # 重新產生題庫（同 seed 結果相同）
+python build_puzzles.py             # 重新產生題庫（結果固定）
 python -m pytest                    # 需要 pip install pytest
 node --test "tests/*.test.mjs"      # 需要 Node 22
 ```
